@@ -1,5 +1,7 @@
+import type { Redis } from "ioredis";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
+import { LuaScript } from "./redis/script-loader";
 
 export interface SlidingWindowCounterConfig {
   limit: number;
@@ -72,6 +74,55 @@ export class SlidingWindowCounterInMemory implements RateLimiter {
       // than solving for the exact moment the weighted estimate drops under
       // `limit`. The blend makes that solvable, but it adds noise for
       // little teaching value here.
+      retryAfter: allowed ? 0 : Math.max(0, Math.ceil((resetAt - now) / 1000)),
+      resetAt,
+    };
+  }
+}
+
+const script = new LuaScript("sliding-window-counter.lua");
+
+/**
+ * Redis-backed sliding window counter, atomic via a Lua script run with
+ * EVALSHA — see src/limiters/redis/lua/sliding-window-counter.lua for what
+ * breaks without that atomicity. State lives in a hash instead of a plain
+ * object.
+ */
+export class SlidingWindowCounterRedis implements RateLimiter {
+  readonly limit: number;
+  private readonly windowMs: number;
+  private readonly clock: Clock;
+  private readonly redis: Redis;
+  private readonly prefix: string;
+
+  constructor(
+    redis: Redis,
+    config: SlidingWindowCounterConfig & { prefix?: string },
+    clock: Clock = new SystemClock(),
+  ) {
+    this.redis = redis;
+    this.limit = config.limit;
+    this.windowMs = config.windowMs;
+    this.prefix = config.prefix ?? "swc";
+    this.clock = clock;
+  }
+
+  async allow(key: string, now: number = this.clock.now()): Promise<RateLimitResult> {
+    const redisKey = `${this.prefix}:${key}`;
+    const [allowedFlag, count, prev, windowStart] = (await script.run(
+      this.redis,
+      [redisKey],
+      [now, this.windowMs, this.limit],
+    )) as [number, number, number, number];
+
+    const allowed = allowedFlag === 1;
+    const elapsedFraction = (now - windowStart) / this.windowMs;
+    const estimateAfter = prev * (1 - elapsedFraction) + count;
+    const resetAt = windowStart + this.windowMs;
+
+    return {
+      allowed,
+      remaining: Math.max(0, Math.floor(this.limit - estimateAfter)),
       retryAfter: allowed ? 0 : Math.max(0, Math.ceil((resetAt - now) / 1000)),
       resetAt,
     };

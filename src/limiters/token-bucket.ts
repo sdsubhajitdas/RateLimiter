@@ -1,5 +1,7 @@
+import type { Redis } from "ioredis";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
+import { LuaScript } from "./redis/script-loader";
 
 export interface TokenBucketConfig {
   capacity: number;
@@ -57,6 +59,59 @@ export class TokenBucketInMemory implements RateLimiter {
       retryAfter,
       // No natural "window reset" for a bucket; resetAt reports the time
       // it would take to refill from here back to full capacity.
+      resetAt: now + Math.ceil(secondsToFull * 1000),
+    };
+  }
+}
+
+const script = new LuaScript("token-bucket.lua");
+
+/**
+ * Redis-backed token bucket, atomic via a Lua script run with EVALSHA —
+ * see src/limiters/redis/lua/token-bucket.lua for what breaks without that
+ * atomicity, and the clock-skew test for the elapsed-time clamp this
+ * shares with the in-memory version.
+ */
+export class TokenBucketRedis implements RateLimiter {
+  readonly limit: number;
+  private readonly capacity: number;
+  private readonly refillPerSec: number;
+  private readonly clock: Clock;
+  private readonly redis: Redis;
+  private readonly prefix: string;
+
+  constructor(
+    redis: Redis,
+    config: TokenBucketConfig & { prefix?: string },
+    clock: Clock = new SystemClock(),
+  ) {
+    this.redis = redis;
+    this.limit = config.capacity;
+    this.capacity = config.capacity;
+    this.refillPerSec = config.refillPerSec;
+    this.prefix = config.prefix ?? "tb";
+    this.clock = clock;
+  }
+
+  async allow(key: string, now: number = this.clock.now()): Promise<RateLimitResult> {
+    const redisKey = `${this.prefix}:${key}`;
+    const [allowedFlag, tokensStr] = (await script.run(
+      this.redis,
+      [redisKey],
+      [now, this.capacity, this.refillPerSec],
+    )) as [number, string];
+
+    const allowed = allowedFlag === 1;
+    const tokens = Number(tokensStr);
+
+    const deficitToOneToken = Math.max(0, 1 - tokens);
+    const retryAfter = allowed ? 0 : Math.ceil(deficitToOneToken / this.refillPerSec);
+    const secondsToFull = (this.capacity - tokens) / this.refillPerSec;
+
+    return {
+      allowed,
+      remaining: Math.floor(tokens),
+      retryAfter,
       resetAt: now + Math.ceil(secondsToFull * 1000),
     };
   }

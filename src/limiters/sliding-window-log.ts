@@ -1,5 +1,7 @@
+import type { Redis } from "ioredis";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
+import { LuaScript } from "./redis/script-loader";
 
 export interface SlidingWindowLogConfig {
   limit: number;
@@ -42,6 +44,53 @@ export class SlidingWindowLogInMemory implements RateLimiter {
     return {
       allowed,
       remaining: Math.max(0, this.limit - timestamps.length),
+      retryAfter: allowed ? 0 : Math.max(0, Math.ceil((resetAt - now) / 1000)),
+      resetAt,
+    };
+  }
+}
+
+const script = new LuaScript("sliding-window-log.lua");
+
+/**
+ * Redis-backed sliding window log, atomic via a Lua script run with
+ * EVALSHA — see src/limiters/redis/lua/sliding-window-log.lua for what
+ * breaks without that atomicity. Uses a sorted set per key instead of an
+ * in-process array.
+ */
+export class SlidingWindowLogRedis implements RateLimiter {
+  readonly limit: number;
+  private readonly windowMs: number;
+  private readonly clock: Clock;
+  private readonly redis: Redis;
+  private readonly prefix: string;
+
+  constructor(
+    redis: Redis,
+    config: SlidingWindowLogConfig & { prefix?: string },
+    clock: Clock = new SystemClock(),
+  ) {
+    this.redis = redis;
+    this.limit = config.limit;
+    this.windowMs = config.windowMs;
+    this.prefix = config.prefix ?? "swl";
+    this.clock = clock;
+  }
+
+  async allow(key: string, now: number = this.clock.now()): Promise<RateLimitResult> {
+    const redisKey = `${this.prefix}:${key}`;
+    const [allowedFlag, count, oldestScore] = (await script.run(
+      this.redis,
+      [redisKey],
+      [now, this.windowMs, this.limit],
+    )) as [number, number, string];
+
+    const allowed = allowedFlag === 1;
+    const resetAt = Number(oldestScore) + this.windowMs;
+
+    return {
+      allowed,
+      remaining: Math.max(0, this.limit - count),
       retryAfter: allowed ? 0 : Math.max(0, Math.ceil((resetAt - now) / 1000)),
       resetAt,
     };

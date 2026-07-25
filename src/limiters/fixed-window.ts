@@ -1,5 +1,7 @@
+import type { Redis } from "ioredis";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
+import { LuaScript } from "./redis/script-loader";
 
 export interface FixedWindowConfig {
   limit: number;
@@ -38,6 +40,51 @@ export class FixedWindowInMemory implements RateLimiter {
 
     const count = existing?.windowStart === windowStart ? existing.count + 1 : 1;
     this.state.set(key, { windowStart, count });
+
+    const allowed = count <= this.limit;
+    const resetAt = windowStart + this.windowMs;
+
+    return {
+      allowed,
+      remaining: Math.max(0, this.limit - count),
+      retryAfter: allowed ? 0 : Math.ceil((resetAt - now) / 1000),
+      resetAt,
+    };
+  }
+}
+
+const script = new LuaScript("fixed-window.lua");
+
+/**
+ * Redis-backed fixed window counter, atomic via a Lua script run with
+ * EVALSHA — see src/limiters/redis/lua/fixed-window.lua for what breaks
+ * without that atomicity, and src/limiters/naive/fixed-window-naive-redis.ts
+ * for a version that actually breaks it.
+ */
+export class FixedWindowRedis implements RateLimiter {
+  readonly limit: number;
+  private readonly windowMs: number;
+  private readonly clock: Clock;
+  private readonly redis: Redis;
+  private readonly prefix: string;
+
+  constructor(
+    redis: Redis,
+    config: FixedWindowConfig & { prefix?: string },
+    clock: Clock = new SystemClock(),
+  ) {
+    this.redis = redis;
+    this.limit = config.limit;
+    this.windowMs = config.windowMs;
+    this.prefix = config.prefix ?? "fw";
+    this.clock = clock;
+  }
+
+  async allow(key: string, now: number = this.clock.now()): Promise<RateLimitResult> {
+    const windowStart = Math.floor(now / this.windowMs) * this.windowMs;
+    const redisKey = `${this.prefix}:${key}:${windowStart}`;
+
+    const count = Number(await script.run(this.redis, [redisKey], [this.windowMs]));
 
     const allowed = count <= this.limit;
     const resetAt = windowStart + this.windowMs;

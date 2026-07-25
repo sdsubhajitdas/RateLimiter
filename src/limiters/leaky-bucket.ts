@@ -1,5 +1,7 @@
+import type { Redis } from "ioredis";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
+import { LuaScript } from "./redis/script-loader";
 
 export interface LeakyBucketConfig {
   capacity: number;
@@ -57,6 +59,59 @@ export class LeakyBucketInMemory implements RateLimiter {
       retryAfter,
       // No natural "window reset" for a bucket; resetAt reports the time
       // it would take to fully drain back to an empty bucket.
+      resetAt: now + Math.ceil(secondsToEmpty * 1000),
+    };
+  }
+}
+
+const script = new LuaScript("leaky-bucket.lua");
+
+/**
+ * Redis-backed leaky bucket, atomic via a Lua script run with EVALSHA —
+ * see src/limiters/redis/lua/leaky-bucket.lua for what breaks without that
+ * atomicity, and the clock-skew test for the elapsed-time clamp this
+ * shares with the in-memory version.
+ */
+export class LeakyBucketRedis implements RateLimiter {
+  readonly limit: number;
+  private readonly capacity: number;
+  private readonly leakPerSec: number;
+  private readonly clock: Clock;
+  private readonly redis: Redis;
+  private readonly prefix: string;
+
+  constructor(
+    redis: Redis,
+    config: LeakyBucketConfig & { prefix?: string },
+    clock: Clock = new SystemClock(),
+  ) {
+    this.redis = redis;
+    this.limit = config.capacity;
+    this.capacity = config.capacity;
+    this.leakPerSec = config.leakPerSec;
+    this.prefix = config.prefix ?? "lb";
+    this.clock = clock;
+  }
+
+  async allow(key: string, now: number = this.clock.now()): Promise<RateLimitResult> {
+    const redisKey = `${this.prefix}:${key}`;
+    const [allowedFlag, levelStr] = (await script.run(
+      this.redis,
+      [redisKey],
+      [now, this.capacity, this.leakPerSec],
+    )) as [number, string];
+
+    const allowed = allowedFlag === 1;
+    const level = Number(levelStr);
+
+    const overflow = Math.max(0, level + (allowed ? 0 : 1) - this.capacity);
+    const retryAfter = allowed ? 0 : Math.ceil(overflow / this.leakPerSec);
+    const secondsToEmpty = level / this.leakPerSec;
+
+    return {
+      allowed,
+      remaining: Math.floor(this.capacity - level),
+      retryAfter,
       resetAt: now + Math.ceil(secondsToEmpty * 1000),
     };
   }
