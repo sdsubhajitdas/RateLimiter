@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "bun:test";
 import { FixedWindowRedis } from "../../src/limiters/fixed-window";
 import { createTestRedis, uniqueKey } from "../helpers/redis-test-client";
 
 describe("FixedWindowRedis", () => {
   const redis = createTestRedis();
   afterAll(async () => {
-    await redis.quit();
+    await redis.close();
   });
 
   it("allows exactly `limit` requests within a window and denies the next", async () => {

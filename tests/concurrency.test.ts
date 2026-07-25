@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "bun:test";
 import { FixedWindowRedis } from "../src/limiters/fixed-window";
 import { LeakyBucketRedis } from "../src/limiters/leaky-bucket";
 import { SlidingWindowCounterRedis } from "../src/limiters/sliding-window-counter";
@@ -27,7 +27,7 @@ async function fireConcurrently(limiter: RateLimiter, key: string, now: number):
 describe("Redis concurrency: atomic Lua scripts admit exactly `limit`", () => {
   const redis = createTestRedis();
   afterAll(async () => {
-    await redis.quit();
+    await redis.close();
   });
 
   it("fixed window", async () => {

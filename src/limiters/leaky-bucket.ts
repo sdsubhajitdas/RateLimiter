@@ -1,7 +1,8 @@
-import type { Redis } from "ioredis";
+import type { RedisClient } from "bun";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
 import { LuaScript } from "./redis/script-loader";
+import leakyBucketLua from "./redis/lua/leaky-bucket.lua" with { type: "text" };
 
 export interface LeakyBucketConfig {
   capacity: number;
@@ -64,7 +65,7 @@ export class LeakyBucketInMemory implements RateLimiter {
   }
 }
 
-const script = new LuaScript("leaky-bucket.lua");
+const script = new LuaScript(leakyBucketLua);
 
 /**
  * Redis-backed leaky bucket, atomic via a Lua script run with EVALSHA —
@@ -77,11 +78,11 @@ export class LeakyBucketRedis implements RateLimiter {
   private readonly capacity: number;
   private readonly leakPerSec: number;
   private readonly clock: Clock;
-  private readonly redis: Redis;
+  private readonly redis: RedisClient;
   private readonly prefix: string;
 
   constructor(
-    redis: Redis,
+    redis: RedisClient,
     config: LeakyBucketConfig & { prefix?: string },
     clock: Clock = new SystemClock(),
   ) {

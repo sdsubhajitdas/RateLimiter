@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { FixedWindowInMemory } from "../src/limiters/fixed-window";
 import { SlidingWindowLogInMemory } from "../src/limiters/sliding-window-log";
 import { SlidingWindowCounterInMemory } from "../src/limiters/sliding-window-counter";

@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "bun:test";
 import { SlidingWindowCounterRedis } from "../../src/limiters/sliding-window-counter";
 import { createTestRedis, uniqueKey } from "../helpers/redis-test-client";
 
 describe("SlidingWindowCounterRedis", () => {
   const redis = createTestRedis();
   afterAll(async () => {
-    await redis.quit();
+    await redis.close();
   });
 
   it("allows exactly `limit` requests within a single window", async () => {

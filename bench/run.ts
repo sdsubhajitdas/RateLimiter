@@ -1,6 +1,4 @@
-import { writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import Redis from "ioredis";
+import { RedisClient } from "bun";
 import {
   FixedWindowInMemory,
   FixedWindowRedis,
@@ -88,18 +86,18 @@ function printTable(results: BenchResult[]): void {
   for (const row of rows) console.log(formatRow(row));
 }
 
-function writeCsv(results: BenchResult[]): void {
+async function writeCsv(results: BenchResult[]): Promise<void> {
   const lines = ["algorithm,backend,ops_per_sec,avg_latency_ms,p99_latency_ms"];
   for (const r of results) {
     lines.push([r.algorithm, r.backend, r.opsPerSec, r.avgLatencyMs, r.p99LatencyMs].join(","));
   }
-  const outPath = fileURLToPath(new URL("./results/latest.csv", import.meta.url));
-  writeFileSync(outPath, lines.join("\n") + "\n");
+  const outPath = new URL("./results/latest.csv", import.meta.url).pathname;
+  await Bun.write(outPath, lines.join("\n") + "\n");
   console.log(`\nWrote ${outPath}`);
 }
 
 async function main(): Promise<void> {
-  const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379");
+  const redis = new RedisClient(process.env.REDIS_URL ?? "redis://localhost:6379");
 
   const suites: Array<{ algorithm: string; inMemory: RateLimiter; redisBacked: RateLimiter }> = [
     {
@@ -152,9 +150,9 @@ async function main(): Promise<void> {
   }
 
   printTable(results);
-  writeCsv(results);
+  await writeCsv(results);
 
-  await redis.quit();
+  redis.close();
 }
 
 main().catch((err: unknown) => {

@@ -5,25 +5,19 @@
   "description": "Five classic rate limiting algorithms, implemented and tested from scratch (in-memory + Redis).",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "bun": ">=1.3"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:naive": "vitest run --config vitest.naive.config.ts",
-    "demo": "tsx src/demo/server.ts",
-    "bench": "tsx bench/run.ts"
-  },
-  "dependencies": {
-    "@hono/node-server": "2.0.11",
-    "hono": "4.12.32",
-    "ioredis": "5.11.1"
+    "test": "bun test tests/ --timeout 10000",
+    "test:watch": "bun test tests/ --timeout 10000 --watch",
+    "test:naive": "bun test tests-naive/ --timeout 10000",
+    "demo": "bun run src/demo/server.ts",
+    "dev": "bun --hot src/demo/server.ts",
+    "bench": "bun run bench/run.ts"
   },
   "devDependencies": {
-    "@types/node": "22.19.21",
-    "tsx": "4.23.1",
-    "typescript": "5.9.3",
-    "vitest": "4.1.10"
+    "@types/bun": "1.3.14",
+    "typescript": "5.9.3"
   }
 }

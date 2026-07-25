@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { SlidingWindowLogInMemory } from "../../src/limiters/sliding-window-log";
 import { ManualClock } from "../helpers/manual-clock";
 

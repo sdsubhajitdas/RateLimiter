@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "bun:test";
 import { LeakyBucketRedis } from "../../src/limiters/leaky-bucket";
 import { createTestRedis, uniqueKey } from "../helpers/redis-test-client";
 
 describe("LeakyBucketRedis", () => {
   const redis = createTestRedis();
   afterAll(async () => {
-    await redis.quit();
+    await redis.close();
   });
 
   it("allows a burst up to capacity, then denies", async () => {

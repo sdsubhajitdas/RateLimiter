@@ -1,4 +1,4 @@
-import type { Redis } from "ioredis";
+import type { RedisClient } from "bun";
 import type { Clock, RateLimiter, RateLimitResult } from "../types";
 import { SystemClock } from "../clock";
 import type { FixedWindowConfig } from "../fixed-window";
@@ -17,11 +17,11 @@ export class FixedWindowNaiveRedis implements RateLimiter {
   readonly limit: number;
   private readonly windowMs: number;
   private readonly clock: Clock;
-  private readonly redis: Redis;
+  private readonly redis: RedisClient;
   private readonly prefix: string;
 
   constructor(
-    redis: Redis,
+    redis: RedisClient,
     config: FixedWindowConfig & { prefix?: string },
     clock: Clock = new SystemClock(),
   ) {

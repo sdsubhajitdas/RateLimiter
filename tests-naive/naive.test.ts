@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "bun:test";
 import { FixedWindowNaiveRedis } from "../src/limiters/naive/fixed-window-naive-redis";
 import { FixedWindowRedis } from "../src/limiters/fixed-window";
 import { createTestRedis, uniqueKey } from "../tests/helpers/redis-test-client";
@@ -15,7 +15,7 @@ const LIMIT = 10;
 describe("FixedWindowNaiveRedis: read-decide-write race", () => {
   const redis = createTestRedis();
   afterAll(async () => {
-    await redis.quit();
+    await redis.close();
   });
 
   it("over-admits past `limit` under concurrent requests", async () => {

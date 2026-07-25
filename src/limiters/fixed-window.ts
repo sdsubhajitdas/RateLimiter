@@ -1,7 +1,8 @@
-import type { Redis } from "ioredis";
+import type { RedisClient } from "bun";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
 import { LuaScript } from "./redis/script-loader";
+import fixedWindowLua from "./redis/lua/fixed-window.lua" with { type: "text" };
 
 export interface FixedWindowConfig {
   limit: number;
@@ -53,7 +54,7 @@ export class FixedWindowInMemory implements RateLimiter {
   }
 }
 
-const script = new LuaScript("fixed-window.lua");
+const script = new LuaScript(fixedWindowLua);
 
 /**
  * Redis-backed fixed window counter, atomic via a Lua script run with
@@ -65,11 +66,11 @@ export class FixedWindowRedis implements RateLimiter {
   readonly limit: number;
   private readonly windowMs: number;
   private readonly clock: Clock;
-  private readonly redis: Redis;
+  private readonly redis: RedisClient;
   private readonly prefix: string;
 
   constructor(
-    redis: Redis,
+    redis: RedisClient,
     config: FixedWindowConfig & { prefix?: string },
     clock: Clock = new SystemClock(),
   ) {

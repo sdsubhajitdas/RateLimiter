@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { TokenBucketInMemory } from "../../src/limiters/token-bucket";
 import { ManualClock } from "../helpers/manual-clock";
 

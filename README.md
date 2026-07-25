@@ -7,6 +7,10 @@ theoretically but rarely see real, tested implementations of them, warts
 and all. This repo is that: working code, a real test suite, a benchmark,
 and a deliberately broken example showing exactly what atomicity buys you.
 
+Runs on [Bun](https://bun.sh) with zero runtime dependencies — the test
+runner, Redis client, TypeScript execution, and demo HTTP server are all
+Bun built-ins.
+
 ## The algorithms
 
 Each algorithm lives in `src/limiters/<name>.ts` as two classes — an
@@ -38,17 +42,17 @@ over-admits (every caller reads the same pre-increment count before any of
 them writes back), the atomic one holds at exactly 10.
 
 ```
-npm run test:naive
+bun run test:naive
 ```
 
 ## Getting started
 
 ```
-npm install
+bun install
 docker compose up -d      # starts Redis on localhost:6379
-npm run typecheck
-npm test                  # in-memory + Redis-backed unit tests, boundary-burst, concurrency
-npm run test:naive        # the naive-vs-atomic race demonstration
+bun run typecheck
+bun test                  # in-memory + Redis-backed unit tests, boundary-burst, concurrency
+bun run test:naive        # the naive-vs-atomic race demonstration
 ```
 
 Redis connection defaults to `redis://localhost:6379`; override with the
@@ -56,11 +60,11 @@ Redis connection defaults to `redis://localhost:6379`; override with the
 
 ## Demo server
 
-A small Hono HTTP server exposes each Redis-backed limiter behind one
-endpoint, selectable per-request:
+A small HTTP server (`Bun.serve`, no framework) exposes each Redis-backed
+limiter behind one endpoint, selectable per-request:
 
 ```
-npm run demo
+bun run demo
 curl "http://localhost:3000/?algo=token-bucket&key=alice"
 ```
 
@@ -77,7 +81,7 @@ curl "http://localhost:3000/?algo=token-bucket&key=alice"
 ## Benchmarks
 
 ```
-npm run bench
+bun run bench
 ```
 
 Times sequential `allow()` calls for each algorithm's in-memory and
@@ -91,16 +95,17 @@ by Redis's network round-trip rather than algorithm choice.
 src/limiters/            in-memory + Redis classes, one file per algorithm
 src/limiters/redis/      Lua scripts + the EVALSHA-based script loader
 src/limiters/naive/      the deliberately-broken counter-example
-src/demo/                the Hono demo server
+src/demo/                the demo HTTP server (Bun.serve)
 bench/                   benchmark harness
 tests/                   in-memory unit tests, Redis unit tests, boundary-burst, concurrency
-tests-naive/             the naive-vs-atomic race test (separate vitest config, see below)
+tests-naive/             the naive-vs-atomic race test (run separately, see below)
 ```
 
-`tests-naive/` runs under its own `vitest.naive.config.ts` rather than
-`.skip`-ing that test file — it's a real, runnable, expected-to-demonstrate-
-the-race test, not a silently skipped one.
+`tests-naive/` is a separate `bun test` invocation (`bun run test:naive`,
+scoped to that directory) rather than `.skip`-ing that test file within the
+main suite — it's a real, runnable, expected-to-demonstrate-the-race test,
+not a silently skipped one.
 
 ## Requirements
 
-Node >=22, Docker (for Redis via `docker compose up -d`).
+[Bun](https://bun.sh) >=1.3, Docker (for Redis via `docker compose up -d`).

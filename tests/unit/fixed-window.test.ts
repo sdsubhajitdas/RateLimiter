@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { FixedWindowInMemory } from "../../src/limiters/fixed-window";
 import { ManualClock } from "../helpers/manual-clock";
 

@@ -1,7 +1,8 @@
-import type { Redis } from "ioredis";
+import type { RedisClient } from "bun";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
 import { LuaScript } from "./redis/script-loader";
+import slidingWindowLogLua from "./redis/lua/sliding-window-log.lua" with { type: "text" };
 
 export interface SlidingWindowLogConfig {
   limit: number;
@@ -50,7 +51,7 @@ export class SlidingWindowLogInMemory implements RateLimiter {
   }
 }
 
-const script = new LuaScript("sliding-window-log.lua");
+const script = new LuaScript(slidingWindowLogLua);
 
 /**
  * Redis-backed sliding window log, atomic via a Lua script run with
@@ -62,11 +63,11 @@ export class SlidingWindowLogRedis implements RateLimiter {
   readonly limit: number;
   private readonly windowMs: number;
   private readonly clock: Clock;
-  private readonly redis: Redis;
+  private readonly redis: RedisClient;
   private readonly prefix: string;
 
   constructor(
-    redis: Redis,
+    redis: RedisClient,
     config: SlidingWindowLogConfig & { prefix?: string },
     clock: Clock = new SystemClock(),
   ) {

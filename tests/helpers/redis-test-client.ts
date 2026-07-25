@@ -1,8 +1,8 @@
-import Redis from "ioredis";
+import { RedisClient } from "bun";
 
-export function createTestRedis(): Redis {
+export function createTestRedis(): RedisClient {
   const url = process.env.REDIS_URL ?? "redis://localhost:6379";
-  return new Redis(url, { maxRetriesPerRequest: 1 });
+  return new RedisClient(url);
 }
 
 export function uniqueKey(prefix: string): string {

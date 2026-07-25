@@ -1,7 +1,8 @@
-import type { Redis } from "ioredis";
+import type { RedisClient } from "bun";
 import type { Clock, RateLimiter, RateLimitResult } from "./types";
 import { SystemClock } from "./clock";
 import { LuaScript } from "./redis/script-loader";
+import tokenBucketLua from "./redis/lua/token-bucket.lua" with { type: "text" };
 
 export interface TokenBucketConfig {
   capacity: number;
@@ -64,7 +65,7 @@ export class TokenBucketInMemory implements RateLimiter {
   }
 }
 
-const script = new LuaScript("token-bucket.lua");
+const script = new LuaScript(tokenBucketLua);
 
 /**
  * Redis-backed token bucket, atomic via a Lua script run with EVALSHA —
@@ -77,11 +78,11 @@ export class TokenBucketRedis implements RateLimiter {
   private readonly capacity: number;
   private readonly refillPerSec: number;
   private readonly clock: Clock;
-  private readonly redis: Redis;
+  private readonly redis: RedisClient;
   private readonly prefix: string;
 
   constructor(
-    redis: Redis,
+    redis: RedisClient,
     config: TokenBucketConfig & { prefix?: string },
     clock: Clock = new SystemClock(),
   ) {
