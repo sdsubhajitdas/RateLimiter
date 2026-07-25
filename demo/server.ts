@@ -6,7 +6,7 @@ import {
   SlidingWindowLogRedis,
   TokenBucketRedis,
   type RateLimiter,
-} from "../index";
+} from "../src/index";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const REDIS_URL = process.env.REDIS_URL ?? "redis://localhost:6379";
@@ -82,4 +82,6 @@ Bun.serve({
 
 console.log(`Demo server listening on http://localhost:${PORT}`);
 console.log(`Algorithms: ${Object.keys(limiters).join(", ")} (default: ${DEFAULT_ALGO})`);
-console.log(`Try: curl "http://localhost:${PORT}/?algo=token-bucket&key=alice"`);
+for(let algo of Object.keys(limiters)) {
+  console.log(`Try: curl "http://localhost:${PORT}/?algo=${algo}&key=alice"`);
+}

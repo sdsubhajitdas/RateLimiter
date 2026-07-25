@@ -12,8 +12,8 @@
     "test": "bun test tests/ --timeout 10000",
     "test:watch": "bun test tests/ --timeout 10000 --watch",
     "test:naive": "bun test tests-naive/ --timeout 10000",
-    "demo": "bun run src/demo/server.ts",
-    "dev": "bun --hot src/demo/server.ts",
+    "demo": "bun run demo/server.ts",
+    "dev": "bun --hot demo/server.ts",
     "bench": "bun run bench/run.ts"
   },
   "devDependencies": {

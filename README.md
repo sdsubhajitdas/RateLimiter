@@ -85,7 +85,7 @@ bun run bench
 ```
 
 Times sequential `allow()` calls for each algorithm's in-memory and
-Redis-backed form. See [`RESULTS.md`](RESULTS.md) for a captured run and
+Redis-backed form. See [`bench/RESULTS.md`](bench/RESULTS.md) for a captured run and
 what it means — short version: in-memory is ~400-2000x faster, dominated
 by Redis's network round-trip rather than algorithm choice.
 
@@ -95,8 +95,8 @@ by Redis's network round-trip rather than algorithm choice.
 src/limiters/            in-memory + Redis classes, one file per algorithm
 src/limiters/redis/      Lua scripts + the EVALSHA-based script loader
 src/limiters/naive/      the deliberately-broken counter-example
-src/demo/                the demo HTTP server (Bun.serve)
-bench/                   benchmark harness
+demo/                    the demo HTTP server (Bun.serve)
+bench/                   benchmark harness + captured results (RESULTS.md)
 tests/                   in-memory unit tests, Redis unit tests, boundary-burst, concurrency
 tests-naive/             the naive-vs-atomic race test (run separately, see below)
 ```

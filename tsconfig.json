@@ -19,5 +19,5 @@
 
     "noEmit": true
   },
-  "include": ["src", "tests", "tests-naive", "bench", "types"]
+  "include": ["src", "tests", "tests-naive", "bench", "demo", "types"]
 }
