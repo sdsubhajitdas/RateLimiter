@@ -61,31 +61,39 @@ the-race test rather than a skipped one) fires the same concurrent load as
 runs the same load against the atomic version to show it holds. This pair
 is the direct "why atomicity matters" evidence for the Milestone 3 post.
 
-## Milestone 5 — demo app + docker-compose (pending)
-`src/demo/server.ts` (referenced by the `demo` npm script, not yet
-created): a small Hono HTTP server exposing an endpoint gated by one of
-the rate limiters, configurable via env/query to swap algorithms. Plus a
-`docker-compose.yml` so Redis is declared as part of the project instead of
-a manually-run container.
+## Milestone 5 — demo app + docker-compose (done)
+`src/demo/server.ts`: a Hono HTTP server exposing every Redis-backed
+limiter behind one endpoint, selectable via `?algo=` (or `RATE_LIMIT_ALGO`)
+and keyed via `?key=` so a single curl client can simulate multiple
+independent callers. Responses carry `X-RateLimit-*` / `Retry-After`
+headers and a 429 once denied; `GET /algorithms` lists what's available.
+`docker-compose.yml` declares Redis as part of the project instead of a
+manually-run container. Manually verified end-to-end with curl (burst,
+429, per-key isolation, unknown-algo 400).
 
-## Milestone 6 — bench harness + captured RESULTS.md (pending)
-`bench/run.ts` (referenced by the `bench` npm script, not yet created):
-benchmarks throughput/latency of the in-memory vs. Redis-backed variants of
-each algorithm. Results captured into a `RESULTS.md` for the blog post to
-reference directly (`bench/results/` already exists as a scratch dir for
-raw output).
+## Milestone 6 — bench harness + captured RESULTS.md (done)
+`bench/run.ts`: times sequential `allow()` calls for each algorithm's
+in-memory and Redis-backed form, with the limit set far above the
+iteration count so every call takes the admitted path. Results captured
+into `RESULTS.md` from a real run (Node 22, M1 Pro, Redis 7.4 in Docker):
+in-memory is ~400-2000x faster than Redis, dominated by round-trip cost
+rather than algorithm choice, while sliding-window-log's O(n) in-memory
+cost shows up clearly against the other four O(1) algorithms. Raw CSV
+output goes to `bench/results/latest.csv` (gitignored — RESULTS.md is the
+durable snapshot).
 
-## Milestone 7 — README + CI + version pins (pending)
-Top-level `README.md` tying the series together (what each algorithm is,
-where its tests live, how to run the naive counter-example and the demo).
-GitHub Actions CI workflow running typecheck + `npm test` (+ a Redis
-service container) on push/PR. Confirm dependency versions are exact-
-pinned (they already are in `package.json`) and `package-lock.json` is
-committed.
+## Milestone 7 — README + CI + version pins (done)
+Top-level `README.md` tying the series together: the algorithm table, why
+atomicity matters (naive counter-example), getting started, demo server
+usage, bench summary, project layout. `.github/workflows/ci.yml` runs
+typecheck + `npm test` + `npm run test:naive` against a Redis service
+container on push/PR. Dependency versions are already exact-pinned in
+`package.json` and `package-lock.json` is committed (confirmed via `git
+ls-files`).
 
 ---
 
-**Status tracking**: mirrored in this session's task list (Milestones 1–4
-complete, 5–7 pending). Update this file when a milestone's scope changes
-or a new one is added — it's the durable record; the task list is
-per-session.
+**Status**: all seven milestones complete. This file is the durable
+record of what was built and why; the session task list mirrored it
+per-session but decays across sessions — treat this file as the source of
+truth for project history, and `git log` for what changed and when.
